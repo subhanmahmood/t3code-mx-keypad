@@ -22,6 +22,14 @@
     <PluginShortName>T3Code</PluginShortName>
   </PropertyGroup>
 
+  <!-- Release builds leave out debug symbols and local file paths, so the published package holds nothing from the build machine. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Deterministic>true</Deterministic>
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/_/</PathMap>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="LogiPluginApi" Version="6.*" ExcludeAssets="runtime;native" />
     <!-- Compile only. At run time the plugin uses the copy inside the Logi service, which is this version. -->
