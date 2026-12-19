@@ -6,10 +6,13 @@ A Logi Options+ plugin that shows your [T3 Code](https://github.com/pingdotgg/t3
 
 - **Needs you**: the agent is waiting for an approval or an answer. Key 1 always shows the thread that most needs attention.
 - **Working, Starting, Waiting**: the agent is running.
-- **Done, Failed, Stopped, Idle**: the agent has finished.
+- **Done**: the agent finished and you haven't opened the thread since.
+- **Failed, Stopped, Idle**: the agent has finished. Idle means you've already seen the result.
 - The pull request icon shows how many pull requests are linked to the thread.
 
-Pressing a key opens that thread in T3 Code. If the thread has linked pull requests, the keys switch to those pull requests. Press one to open it in your browser, or press the first key on that page to go back to the thread list. Threads on other machines linked to your T3 Code also appear.
+Pressing a key opens that thread in T3 Code. Holding it for half a second shows the thread's linked pull requests on the keys instead. Press one to open it in your browser, or press the first key on that page to go back to the thread list.
+
+T3 Code's thread list doesn't yet say when you last opened a thread, so the plugin keeps its own record. A thread counts as read when you open it from the keypad, but not when you open it in T3 Code. If T3 Code starts reporting it, the plugin uses T3 Code's record instead. Threads on other machines linked to your T3 Code also appear.
 
 The plugin only reads from T3 Code. It signs in with a read-only token and can't send messages, approve requests or change anything.
 
@@ -68,6 +71,7 @@ To remove the development build, run `dotnet clean src -c Release`. This deletes
 | `src/Actions/ThreadKeyCommand.cs` | The 27 thread keys and the pull request screen |
 | `src/Render/KeyRenderer.cs` | Draws each key with SkiaSharp |
 | `src/T3/SignIn.cs`, `src/T3/ApprovalCode.cs` | OAuth sign-in against the local T3 Code server |
+| `src/T3/UnreadList.cs` | Decides Done or Idle while T3 Code doesn't report when you last opened a thread |
 | `src/T3/ThreadMonitor.cs`, `src/T3/McpClient.cs` | Reads threads, approval requests and pull requests from T3 Code's MCP endpoint |
 | `src/package/metadata/LoupedeckPackage.yaml` | Plugin name, version and supported devices |
 

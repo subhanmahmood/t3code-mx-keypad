@@ -8,7 +8,8 @@ namespace Loupedeck.T3CodePlugin.T3
     public enum ThreadState { NeedsYou, Running, Starting, Waiting, Failed, Done, Stopped, Idle }
 
     public sealed record ThreadView(String Id, String Title, String Project, ThreadState State, DateTimeOffset UpdatedAt, String DeepLink = null,
-        Int32 PullRequestCount = 0, String Environment = null); // Environment is null on this machine.
+        Int32 PullRequestCount = 0, String Environment = null, // Environment is null on this machine.
+        Boolean ReadState = false); // T3 reported when the thread was last opened, so Done and Idle follow T3.
 
     public static class ThreadModel
     {
@@ -29,6 +30,10 @@ namespace Loupedeck.T3CodePlugin.T3
                 }
                 var id = Str(t, "threadId");
                 var state = StateOf(Str(t, "status"), needsInput.Contains(id));
+                if (state == ThreadState.Done && !Unseen(t))
+                {
+                    state = ThreadState.Idle;
+                }
 
                 var projectId = Str(t, "projectId") ?? "";
                 yield return new ThreadView(
@@ -39,7 +44,8 @@ namespace Loupedeck.T3CodePlugin.T3
                     DateTimeOffset.TryParse(Str(t, "updatedAt"), out var at) ? at : DateTimeOffset.MinValue,
                     ThreadOpener.DeepLink(Str(t, "link"), id),
                     t.TryGetProperty("pullRequestCount", out var count) && count.ValueKind == JsonValueKind.Number ? count.GetInt32() : 0,
-                    environment);
+                    environment,
+                    t.TryGetProperty("lastVisitedAt", out _));
             }
         }
 
@@ -56,6 +62,26 @@ namespace Loupedeck.T3CodePlugin.T3
                 "interrupted" or "cancelled" or "rolled_back" => ThreadState.Stopped,
                 _ => ThreadState.Idle,
             };
+
+        // Done means unread: the latest run finished after the user last opened the thread, as in T3's sidebar.
+        // T3 releases that leave lastVisitedAt out of t3_thread_list get no read state, so every finished thread counts as Done.
+        public static Boolean Unseen(JsonElement thread)
+        {
+            if (!thread.TryGetProperty("lastVisitedAt", out var visited))
+            {
+                return true;
+            }
+            if (visited.ValueKind != JsonValueKind.String)
+            {
+                return false; // Never opened in T3. The sidebar shows these as Idle too.
+            }
+            var finished = Str(thread, "latestRunCompletedAt") ?? Str(thread, "updatedAt");
+            if (!DateTimeOffset.TryParse(finished, out var finishedAt))
+            {
+                return false;
+            }
+            return !DateTimeOffset.TryParse(visited.GetString(), out var visitedAt) || finishedAt > visitedAt;
+        }
 
         // Threads the user must act on come first, then active ones, failures, finished ones and the rest.
         private static Int32 Rank(ThreadState state) => state switch

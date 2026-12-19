@@ -10,6 +10,8 @@ namespace Loupedeck.T3CodePlugin
     public class T3CodePlugin : Plugin
     {
         private const String TokenSetting = "t3-mcp-token";
+        private const String ReadSetting = "thread-read-at";
+        private readonly UnreadList _unread;
         private readonly PluginPreferenceAccount _account;
         private CancellationTokenSource _signIn;
         private volatile Boolean _unloaded;
@@ -24,7 +26,7 @@ namespace Loupedeck.T3CodePlugin
         {
             PluginLog.Init(this.Log);
             PluginResources.Init(this.Assembly);
-            this.Monitor = new ThreadMonitor(SignIn.Origin, this.Token, m => PluginLog.Warning(m));
+            this.Monitor = new ThreadMonitor(SignIn.Origin, this.Token, m => PluginLog.Warning(m), this._unread = new UnreadList(json => this.SetPluginSetting(ReadSetting, json, false)));
             this._account = new PluginPreferenceAccount("t3-code")
             {
                 DisplayName = "T3 Code",
@@ -40,6 +42,7 @@ namespace Loupedeck.T3CodePlugin
             this._account.LoginRequested += this.OnLogin;
             this._account.LogoutRequested += this.OnLogout;
             this.Monitor.SignedOut += this.ClearToken;
+            this._unread.Load(this.TryGetPluginSetting(ReadSetting, out var read) ? read : null);
             this.Monitor.Start();
         }
 

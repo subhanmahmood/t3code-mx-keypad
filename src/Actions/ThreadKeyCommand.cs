@@ -63,9 +63,119 @@ namespace Loupedeck.T3CodePlugin
             this.T3.Monitor.Changed -= this.OnChanged;
             this._animation?.Cancel();
             this._loading?.Cancel();
+            foreach (var hold in this._holds.Values)
+            {
+                hold.Timer.Cancel();
+            }
             return true;
         }
 
+        // How long a thread key must be held to count as a long press.
+        private static readonly TimeSpan LongPress = TimeSpan.FromMilliseconds(500);
+
+        // A thread key that is held down. Done is set once the press has been acted on, so it acts only once.
+        private sealed class Hold
+        {
+            public ThreadView Thread;
+            public CancellationTokenSource Timer;
+            public Int32 Done;
+        }
+
+        private readonly ConcurrentDictionary<Int32, Hold> _holds = new();
+
+        // Thread keys: a short press opens the thread, a long press shows its pull requests.
+        // The long press fires once the key has been held for LongPress, without waiting for the release.
+        // Sign-in and the pull request screen act on the press, as before.
+        protected override Boolean ProcessButtonEvent2(String actionParameter, DeviceButtonEvent2 buttonEvent)
+        {
+            if (!Int32.TryParse(actionParameter, out var key))
+            {
+                return false;
+            }
+            PluginLog.Verbose($"Key {key}: {buttonEvent.EventType} after {buttonEvent.PressDuration} ms");
+            var holding = this.T3.Monitor.Connection != Connection.SignedOut && this._screen == null;
+            switch (buttonEvent.EventType)
+            {
+                case DeviceButtonEventType.Press when !holding:
+                    this.RunCommand(actionParameter);
+                    break;
+                case DeviceButtonEventType.Press:
+                    var hold = new Hold { Thread = this.Find(key), Timer = new CancellationTokenSource() };
+                    if (this._holds.TryRemove(key, out var stale))
+                    {
+                        stale.Timer.Cancel();
+                    }
+                    this._holds[key] = hold;
+                    _ = this.FireLongPressAfter(key, hold);
+                    break;
+                case DeviceButtonEventType.LongPress:
+                    if (this._holds.TryGetValue(key, out var held))
+                    {
+                        this.Act(key, held, longPress: true);
+                    }
+                    break;
+                case DeviceButtonEventType.Release:
+                    if (this._holds.TryRemove(key, out var released))
+                    {
+                        released.Timer.Cancel();
+                        this.Act(key, released, longPress: buttonEvent.PressDuration >= LongPress.TotalMilliseconds);
+                    }
+                    break;
+            }
+            // Handled here, so the service does not also run RunCommand.
+            return true;
+        }
+
+        private async Task FireLongPressAfter(Int32 key, Hold hold)
+        {
+            try
+            {
+                await Task.Delay(LongPress, hold.Timer.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            this.Act(key, hold, longPress: true);
+        }
+
+        private void Act(Int32 key, Hold hold, Boolean longPress)
+        {
+            if (Interlocked.Exchange(ref hold.Done, 1) == 1)
+            {
+                return;
+            }
+            var thread = hold.Thread;
+            if (thread == null)
+            {
+                return;
+            }
+            // A long press on a thread without pull requests opens it, so the key never does nothing.
+            if (longPress && thread.PullRequestCount > 0)
+            {
+                this.Flash(key);
+                this._loading?.Cancel();
+                var loading = this._loading = new CancellationTokenSource();
+                _ = Task.Run(() => this.ShowPullRequests(key, thread, loading.Token));
+            }
+            else
+            {
+                this.OpenThread(key, thread);
+            }
+        }
+
+        private void OpenThread(Int32 key, ThreadView thread)
+        {
+            if (thread?.DeepLink == null)
+            {
+                return;
+            }
+            this.Flash(key);
+            ThreadOpener.Open(thread.DeepLink);
+            this.T3.Monitor.MarkRead(thread);
+        }
+
+        // Runs for presses that ProcessButtonEvent2 passes on, and when the service runs the action without a key event.
         protected override void RunCommand(String actionParameter)
         {
             if (this.T3.Monitor.Connection == Connection.SignedOut)
@@ -91,19 +201,7 @@ namespace Loupedeck.T3CodePlugin
                 }
                 return;
             }
-            var thread = this.Find(key);
-            if (thread?.DeepLink == null)
-            {
-                return;
-            }
-            this.Flash(key);
-            ThreadOpener.Open(thread.DeepLink);
-            this._loading?.Cancel();
-            if (thread.PullRequestCount > 0)
-            {
-                var loading = this._loading = new CancellationTokenSource();
-                _ = Task.Run(() => this.ShowPullRequests(key, thread, loading.Token));
-            }
+            this.OpenThread(key, this.Find(key));
         }
 
         // Loads the pull requests, then keeps them current until the screen closes.

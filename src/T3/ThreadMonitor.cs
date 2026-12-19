@@ -36,11 +36,25 @@ namespace Loupedeck.T3CodePlugin.T3
         private Int32 _tick;
         private CancellationTokenSource _stop;
 
-        public ThreadMonitor(Func<String> origin, Func<String> token, Action<String> log)
+        public ThreadMonitor(Func<String> origin, Func<String> token, Action<String> log, UnreadList unread)
         {
             this._origin = origin;
             this._token = token;
             this._log = log;
+            this._unread = unread;
+        }
+
+        private readonly UnreadList _unread;
+        private List<ThreadView> _rows = new(); // The last thread list as T3 reported it, before the unread list.
+
+        // A thread opened from the keypad counts as read until it changes again.
+        public void MarkRead(ThreadView thread)
+        {
+            this._unread.MarkRead(thread);
+            if (this.Connection == Connection.Online)
+            {
+                this.Publish(Connection.Online, ThreadModel.Sort(this._unread.Apply(this._rows)));
+            }
         }
 
         public event Action Changed;
@@ -98,7 +112,8 @@ namespace Loupedeck.T3CodePlugin.T3
                 }
                 rows.AddRange(this._remote.Values.SelectMany(r => r));
                 this._lastError = null;
-                this.Publish(Connection.Online, ThreadModel.Sort(rows));
+                this._rows = rows;
+                this.Publish(Connection.Online, ThreadModel.Sort(this._unread.Apply(rows)));
             }
             catch (SignedOutException)
             {
