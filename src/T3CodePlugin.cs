@@ -11,6 +11,7 @@ namespace Loupedeck.T3CodePlugin
     {
         private const String TokenSetting = "t3-mcp-token";
         private const String ReadSetting = "thread-read-at";
+        private const String NewThreadSetting = "new-thread-cell";
         private readonly UnreadList _unread;
         private readonly PluginPreferenceAccount _account;
         private CancellationTokenSource _signIn;
@@ -120,6 +121,30 @@ namespace Loupedeck.T3CodePlugin
                 "Enter it on the T3 Code page and choose Read only. It expires in 5 minutes.");
             PluginLog.Info("Sign-in code shown in the plugin status");
         }
+
+        // The place of the New thread key on each page of the Threads folder, from 0 at the top left to 8 at the bottom right.
+        public Int32 NewThreadCell
+        {
+            get => this.TryGetPluginSetting(NewThreadSetting, out var saved) && Int32.TryParse(saved, out var cell) && cell is >= 0 and < KeyLayout.PageSize
+                ? cell : KeyLayout.PageSize - 1;
+            set => this.SetPluginSetting(NewThreadSetting, value.ToString(), false);
+        }
+
+        // Brings T3 Code to the front and presses its New thread shortcut there.
+        public void NewThread() => _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (await ThreadOpener.BringToFront())
+                {
+                    this.ClientApplication.SendKeyboardShortcut(VirtualKeyCode.KeyO, ModifierKey.Command | ModifierKey.Shift);
+                }
+            }
+            catch (Exception ex)
+            {
+                PluginLog.Warning(ex, "Could not start a new thread");
+            }
+        });
 
         private String Token() => this.TryGetPluginSetting(TokenSetting, out var token) ? token : null;
 

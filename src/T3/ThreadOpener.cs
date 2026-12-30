@@ -4,6 +4,8 @@ namespace Loupedeck.T3CodePlugin.T3
     using System.Diagnostics;
     using System.IO;
     using System.Text.Json;
+    using System.Text.RegularExpressions;
+    using System.Threading.Tasks;
 
     public static class ThreadOpener
     {
@@ -42,6 +44,50 @@ namespace Loupedeck.T3CodePlugin.T3
             }
             start.ArgumentList.Add(deepLink);
             Process.Start(start)?.Dispose();
+        }
+
+        // Returns true once T3 Code is the front app, so a shortcut sent next goes to it and to nothing else.
+        // If T3 Code is not running, this starts it and returns false, because it can't take a shortcut yet.
+        public static async Task<Boolean> BringToFront()
+        {
+            var app = RunningApp();
+            var start = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
+            start.ArgumentList.Add(app == null ? "-b" : "-a");
+            start.ArgumentList.Add(app ?? "com.t3tools.t3code");
+            Process.Start(start)?.Dispose();
+            if (app == null)
+            {
+                PluginLog.Info("T3 Code was not running, so it was opened without a new thread");
+                return false;
+            }
+            for (var wait = Stopwatch.StartNew(); wait.Elapsed < TimeSpan.FromSeconds(3); await Task.Delay(50))
+            {
+                if (await FrontApp() == app)
+                {
+                    await Task.Delay(100); // Lets the window take keyboard focus.
+                    return true;
+                }
+            }
+            PluginLog.Warning("T3 Code did not come to the front, so no new thread was started");
+            return false;
+        }
+
+        // The path of the front app, such as "/Applications/T3 Code (Nightly).app".
+        public static async Task<String> FrontApp()
+        {
+            var id = (await Read("/usr/bin/lsappinfo", "front")).Trim();
+            var info = await Read("/usr/bin/lsappinfo", "info", "-only", "bundlepath", id);
+            // The line is bundle path="/Applications/…" or "LSBundlePath"="/Applications/…", depending on the macOS version.
+            var match = Regex.Match(info, "bundle ?path\"?=\"(?<path>[^\"]+)\"", RegexOptions.IgnoreCase);
+            return match.Success ? match.Groups["path"].Value : null;
+        }
+
+        private static async Task<String> Read(String command, params String[] arguments)
+        {
+            using var process = Process.Start(new ProcessStartInfo(command, arguments) { UseShellExecute = false, RedirectStandardOutput = true });
+            var text = await process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            return text;
         }
 
         public static void OpenWeb(String url)

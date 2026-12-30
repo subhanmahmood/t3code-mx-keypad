@@ -29,15 +29,4 @@ namespace Loupedeck.T3CodePlugin.T3
         private static String WebLink(String url) =>
             Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "https" or "http" ? u.AbsoluteUri : null;
     }
-
-    // Back is the top left key of the keypad page that was pressed. Pull requests follow it.
-    public static class PullRequestLayout
-    {
-        private const Int32 PageSize = 9;
-
-        public static Int32 BackKey(Int32 pressed) => (pressed - 1) / PageSize * PageSize + 1;
-
-        // Returns the pull request index for a 1-based key, or -1.
-        public static Int32 IndexFor(Int32 key, Int32 backKey) => key > backKey ? key - backKey - 1 : -1;
-    }
 }

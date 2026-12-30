@@ -150,6 +150,43 @@ namespace Loupedeck.T3CodePlugin.Render
             DrawPress(c, m);
         });
 
+        public static Byte[] NewThread(Int32 pixels, String hint, Motion m) => Render(pixels, c =>
+        {
+            c.Clear(Background);
+            DrawAura(c, Blue, 0.16f);
+            DrawRing(c, Blue.WithAlpha(120));
+            using var plus = Stroke(Blue, 4.2f);
+            c.DrawLine(Side / 2 - 13, 42, Side / 2 + 13, 42, plus);
+            c.DrawLine(Side / 2, 29, Side / 2, 55, plus);
+            Text(c, "New thread", Side / 2, 79, Semibold, 15.5f, Ink, 0, SKTextAlign.Center);
+            Text(c, hint, Side / 2, 96, Regular, 10.5f, Dim, 0, SKTextAlign.Center);
+            DrawPress(c, m);
+        });
+
+        // Shown on every key while the user picks a place for the New thread key.
+        public static Byte[] MoveHere(Int32 pixels, Boolean current) => Render(pixels, c =>
+        {
+            c.Clear(Background);
+            using var dash = SKPathEffect.CreateDash(new[] { 7f, 7f }, 0);
+            DrawRing(c, Blue.WithAlpha(current ? (Byte)255 : (Byte)150), current ? null : dash);
+            Text(c, current ? "Keep here" : "Move here", Side / 2, 57, Semibold, 15.5f, current ? Blue : Ink, 0, SKTextAlign.Center);
+            Text(c, "New thread", Side / 2, 75, Regular, 10.5f, Dim, 0, SKTextAlign.Center);
+        });
+
+        // The key that opens the folder. The service draws the folder's name under it.
+        public static Byte[] FolderIcon(Int32 pixels) => Render(pixels, c =>
+        {
+            c.Clear(SKColors.Black);
+            var colors = new[] { Amber, Blue, Green };
+            for (var i = 0; i < 3; i++)
+            {
+                using var fill = Fill(colors[i]);
+                using var line = Stroke(Ink, 8);
+                c.DrawCircle(24, 30 + i * 28, 7, fill);
+                c.DrawLine(46, 30 + i * 28, 94, 30 + i * 28, line);
+            }
+        });
+
         // The first key when there is no thread to show.
         public static Byte[] Status(Int32 pixels, Connection connection, Motion m) => Render(pixels, c =>
         {

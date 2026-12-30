@@ -14,7 +14,7 @@ Pressing a key opens that thread in T3 Code. Holding it for half a second shows 
 
 T3 Code's thread list doesn't yet say when you last opened a thread, so the plugin keeps its own record. A thread counts as read when you open it from the keypad, but not when you open it in T3 Code. If T3 Code starts reporting it, the plugin uses T3 Code's record instead. Threads on other machines linked to your T3 Code also appear.
 
-The plugin only reads from T3 Code. It signs in with a read-only token and can't send messages, approve requests or change anything.
+The plugin signs in to T3 Code with a read-only token. It can't send messages or approve requests. The New thread key works by pressing T3 Code's own keyboard shortcut.
 
 ## Requirements
 
@@ -27,8 +27,17 @@ The plugin only reads from T3 Code. It signs in with a read-only token and can't
 
 1. Download `T3Code.lplug4` from the [latest release](https://github.com/subhanmahmood/t3code-mx-keypad/releases/latest).
 2. Double-click it. Logi Options+ asks you to confirm the install.
-3. In Options+, select your keypad, find **T3 Code** in the list of plugins, and drag **Thread 1**, **Thread 2** and so on onto the keys. The keypad has three pages of nine keys, so there are 27 thread keys to place.
+3. In Options+, select your keypad, find **T3 Code** in the list of plugins, and drag **All Threads** onto a key. See [Keys](#keys) for the other choices.
 4. Sign in (below).
+
+## Keys
+
+- **All Threads** is one key that opens a folder with every thread. The page buttons on the keypad move through the pages, and the plugin adds pages as threads appear. The Back key on the first page closes the folder. This works on the MX Creative Console keypad only.
+- **New thread** is on every page of that folder, at the bottom right to start with. Hold it for half a second, then press the key where you want it. The plugin remembers the place.
+- **New Thread** is the same key for any other keypad page. Drag it where you want it.
+- **Thread 1** to **Thread 27** are single thread keys, for placing threads on your own pages.
+
+New thread brings T3 Code to the front and presses ⌘⇧O, T3 Code's default shortcut for a new thread. It does nothing if you removed that shortcut, or while a terminal in T3 Code has the keyboard focus. If T3 Code isn't running, the key only opens it.
 
 ## Sign in
 
@@ -68,7 +77,11 @@ To remove the development build, run `dotnet clean src -c Release`. This deletes
 | Path | What it does |
 | --- | --- |
 | `src/T3CodePlugin.cs` | Plugin entry point and sign-in |
-| `src/Actions/ThreadKeyCommand.cs` | The 27 thread keys and the pull request screen |
+| `src/Actions/ThreadFolder.cs` | The All Threads folder and its pages |
+| `src/Actions/ThreadKeyCommand.cs` | The 27 single thread keys |
+| `src/Actions/NewThreadCommand.cs` | The New Thread key for other pages |
+| `src/Actions/ThreadBoard.cs` | What thread keys show and do, and the pull request screen. The folder and the single keys share it. |
+| `src/Actions/KeyLayout.cs` | Which key holds which thread |
 | `src/Render/KeyRenderer.cs` | Draws each key with SkiaSharp |
 | `src/T3/SignIn.cs`, `src/T3/ApprovalCode.cs` | OAuth sign-in against the local T3 Code server |
 | `src/T3/UnreadList.cs` | Decides Done or Idle while T3 Code doesn't report when you last opened a thread |
